@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Driver</title>
+    <meta
+      name="description"
+      content="Driver — Aplicativo oficial de mobilidade com chamadas ao vivo, MapLibre 3D, estimativa de corridas, corrida avulso e recibos em PDF."
+    />
+    <meta property="og:title" content="Driver" />
+    <meta
+      property="og:description"
+      content="Driver — Aplicativo oficial de mobilidade para motoristas parceiros e passageiros."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#D61F1F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Driver" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var isPassenger =
+            window.location.pathname.indexOf('/passageiro') === 0 ||
+            params.get('client') === '1';
+          if (isPassenger) {
+            document.title = 'Driver Passageiro';
+            var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleTitle) appleTitle.setAttribute('content', 'Driver Passageiro');
+          }
+          var savedTheme = localStorage.getItem('driver_theme');
+          if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+          window.__driverDeferredInstallPrompt = null;
+          window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__driverDeferredInstallPrompt = event;
+            window.dispatchEvent(new Event('driver-pwa-prompt-ready'));
+          });
+          window.addEventListener('appinstalled', function () {
+            window.__driverDeferredInstallPrompt = null;
+          });
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <script>
+      (function () {
+        try {
+          var isPassenger =
+            window.location.pathname.indexOf('/passageiro') === 0 ||
+            new URLSearchParams(window.location.search).get('client') === '1';
+          var manifestLink = document.querySelector('link[rel="manifest"]');
+          if (manifestLink) {
+            manifestLink.setAttribute(
+              'href',
+              isPassenger ? '/manifest.webmanifest' : '/driver-manifest.json'
+            );
+            manifestLink.setAttribute('crossorigin', 'use-credentials');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

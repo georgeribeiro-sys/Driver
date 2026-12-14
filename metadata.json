@@ -1,0 +1,12 @@
+{
+  "name": "Driver Mobilidade",
+  "description": "Aplicativo oficial Driver Mobilidade para motoristas e passageiros com corridas ao vivo, estimativa de tarifas, corrida avulso e recibos em PDF.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

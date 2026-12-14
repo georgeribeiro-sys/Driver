@@ -1,0 +1,418 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Administrador autorizado da central Driver.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "CentralSettings": {
+      "title": "CentralSettings",
+      "description": "Configurações globais da central, taxa semanal, Pix e treinamento da IA.",
+      "type": "object",
+      "properties": {
+        "centralName": { "type": "string", "maxLength": 120 },
+        "feePercent": { "type": "number" },
+        "pixKey": { "type": "string", "maxLength": 140 },
+        "pixCity": { "type": "string", "maxLength": 60 },
+        "pixMerchantName": { "type": "string", "maxLength": 60 },
+        "aiInstructions": { "type": "string", "maxLength": 16000 },
+        "aiFaq": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["centralName", "feePercent", "pixKey", "pixCity", "pixMerchantName", "aiInstructions", "aiFaq", "updatedBy", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Perfil operacional público do motorista na frota ao vivo.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "vehicleModel": { "type": "string", "maxLength": 120 },
+        "vehiclePlate": { "type": "string", "maxLength": 20 },
+        "vehicleColor": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 120000 },
+        "pixKey": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["pendente", "aprovado", "bloqueado"] },
+        "online": { "type": "boolean" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "rating": { "type": "number" },
+        "totalRides": { "type": "integer" },
+        "navIconModel": { "type": "string", "enum": ["seta", "hatch", "seda", "eletrico"] },
+        "navIconColor": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "vehicleModel", "vehiclePlate", "vehicleColor", "status", "online", "lat", "lng", "rating", "totalRides", "createdAt", "updatedAt"]
+    },
+    "DriverPrivate": {
+      "title": "DriverPrivate",
+      "description": "Dados sensíveis de vistoria ao vivo por IA, validades de CNH/CRLV e bloqueios do motorista.",
+      "type": "object",
+      "properties": {
+        "driverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "maxLength": 30 },
+        "cnhNumber": { "type": "string", "maxLength": 40 },
+        "cnhEar": { "type": "boolean" },
+        "cnhExpiryDate": { "type": "string", "maxLength": 20 },
+        "crlvNumber": { "type": "string", "maxLength": 40 },
+        "crlvExpiryDate": { "type": "string", "maxLength": 20 },
+        "criminalRecordStatus": { "type": "string", "maxLength": 60 },
+        "cnhDocUrl": { "type": "string", "maxLength": 120000 },
+        "crlvDocUrl": { "type": "string", "maxLength": 120000 },
+        "antecedentesDocUrl": { "type": "string", "maxLength": 600 },
+        "selfieUrl": { "type": "string", "maxLength": 120000 },
+        "vehicleInspectionReport": { "type": "object" },
+        "inspectionStatus": { "type": "string", "enum": ["pendente", "aprovado", "bloqueado"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "blockedClients": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driverId", "phone", "cnhNumber", "cnhEar", "crlvNumber", "inspectionStatus", "blockedClients", "createdAt", "updatedAt"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "Corrida em tempo real, avulsa ou agendada com paradas, código de embarque, pendência e pagamento.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "passengerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "passengerName": { "type": "string", "maxLength": 120 },
+        "passengerPhone": { "type": "string", "maxLength": 30 },
+        "passengerPhotoUrl": { "type": "string", "maxLength": 120000 },
+        "passengerRatingAvg": { "type": "number" },
+        "passengerRegisteredAt": { "type": "string", "maxLength": 40 },
+        "driverUid": { "type": "string", "maxLength": 128 },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "driverVehicle": { "type": "string", "maxLength": 140 },
+        "driverPlate": { "type": "string", "maxLength": 20 },
+        "driverPhone": { "type": "string", "maxLength": 30 },
+        "driverPixKey": { "type": "string", "maxLength": 140 },
+        "driverLat": { "type": "number" },
+        "driverLng": { "type": "number" },
+        "originAddress": { "type": "string", "maxLength": 250 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destAddress": { "type": "string", "maxLength": 250 },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "stops": { "type": "array" },
+        "pendingStopRequest": { "type": "object" },
+        "activeCall": { "type": "object" },
+        "distanceKm": { "type": "number" },
+        "durationMin": { "type": "number" },
+        "movingMin": { "type": "number" },
+        "stoppedOpenRideMin": { "type": "number" },
+        "tollAmount": { "type": "number" },
+        "debitFeePercent": { "type": "number" },
+        "creditFeePercent": { "type": "number" },
+        "estimatedFare": { "type": "number" },
+        "finalFare": { "type": "number" },
+        "pendingDebtAmount": { "type": "number" },
+        "pendingDebtRideId": { "type": "string", "maxLength": 128 },
+        "creditorDriverUid": { "type": "string", "maxLength": 128 },
+        "creditorDriverName": { "type": "string", "maxLength": 120 },
+        "creditorPixKey": { "type": "string", "maxLength": 140 },
+        "pendingSettled": { "type": "boolean" },
+        "paymentStatus": { "type": "string", "enum": ["pago", "pendente"] },
+        "boardingCode": { "type": "string", "maxLength": 8 },
+        "boardingVerifiedBy": { "type": "string", "enum": ["code", "phone_last4", "bypass"] },
+        "paymentMethod": { "type": "string", "enum": ["pix", "dinheiro", "debito", "credito"] },
+        "installments": { "type": "integer" },
+        "status": { "type": "string", "enum": ["aguardando", "aceita", "a_caminho", "em_andamento", "aguardando_pagamento", "concluida", "cancelada"] },
+        "rideType": { "type": "string", "enum": ["padrao", "avulsa", "agendada", "recorrente"] },
+        "scheduledAt": { "type": "string", "maxLength": 60 },
+        "recurrence": { "type": "string", "maxLength": 60 },
+        "recordingActive": { "type": "boolean" },
+        "transferLocked": { "type": "boolean" },
+        "transferStatus": { "type": "string", "enum": ["pendente", "aguardando_confirmacao", "concluido", "completed", "em_disputa", "vencido"] },
+        "driverRating": { "type": "integer" },
+        "driverComment": { "type": "string", "maxLength": 300 },
+        "passengerRating": { "type": "integer" },
+        "passengerComment": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "passengerUid", "passengerName", "passengerPhone", "originAddress", "originLat", "originLng", "destAddress", "destLat", "destLng", "distanceKm", "durationMin", "estimatedFare", "paymentMethod", "installments", "status", "rideType", "createdAt", "updatedAt"]
+    },
+    "RideMessage": {
+      "title": "RideMessage",
+      "description": "Mensagem do chat instantâneo entre motorista e passageiro em uma corrida.",
+      "type": "object",
+      "properties": {
+        "rideId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["driver", "passenger"] },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rideId", "senderUid", "senderRole", "senderName", "text", "createdAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Cadastro de cliente particular do motorista com foto, nota, fidelidade, pendências e bloqueio individual.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "photoUrl": { "type": "string", "maxLength": 120000 },
+        "rating": { "type": "number" },
+        "registeredAtStr": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "favoriteOrigin": { "type": "string", "maxLength": 200 },
+        "favoriteDest": { "type": "string", "maxLength": 200 },
+        "totalRides": { "type": "integer" },
+        "totalSpent": { "type": "number" },
+        "loyaltyPoints": { "type": "integer" },
+        "pendingDebtCount": { "type": "integer" },
+        "pendingDebtAmount": { "type": "number" },
+        "pendingRideId": { "type": "string", "maxLength": 128 },
+        "creditorDriverUid": { "type": "string", "maxLength": 128 },
+        "creditorDriverName": { "type": "string", "maxLength": 120 },
+        "creditorPixKey": { "type": "string", "maxLength": 140 },
+        "blockedByDebt": { "type": "boolean" },
+        "blockedByDriver": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "phone", "totalRides", "totalSpent", "loyaltyPoints", "blockedByDriver", "createdAt", "updatedAt"]
+    },
+    "ClientProfile": {
+      "title": "ClientProfile",
+      "description": "Índice compartilhado por telefone normalizado para preenchimento automático, foto e controle de pendência única.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 30 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "photoUrl": { "type": "string", "maxLength": 120000 },
+        "rating": { "type": "number" },
+        "totalRides": { "type": "integer" },
+        "registeredAtStr": { "type": "string", "maxLength": 40 },
+        "pendingDebtCount": { "type": "integer" },
+        "pendingDebtAmount": { "type": "number" },
+        "pendingRideId": { "type": "string", "maxLength": 128 },
+        "creditorDriverUid": { "type": "string", "maxLength": 128 },
+        "creditorDriverName": { "type": "string", "maxLength": 120 },
+        "creditorPixKey": { "type": "string", "maxLength": 140 },
+        "blockedByDebt": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "phone", "rating", "totalRides", "registeredAtStr", "pendingDebtCount", "pendingDebtAmount", "blockedByDebt", "updatedAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Recibo financeiro editável de corrida concluída com pedágio, tempo parado e pendência discriminada.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rideId": { "type": "string", "maxLength": 128 },
+        "rideCode": { "type": "string", "maxLength": 24 },
+        "passengerToken": { "type": "string", "maxLength": 24 },
+        "statusLabel": { "type": "string", "maxLength": 40 },
+        "dateTimeStr": { "type": "string", "maxLength": 60 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "originAddress": { "type": "string", "maxLength": 250 },
+        "destAddress": { "type": "string", "maxLength": 250 },
+        "stopsCount": { "type": "integer" },
+        "distanceKm": { "type": "number" },
+        "durationMin": { "type": "number" },
+        "stoppedOpenRideMin": { "type": "number" },
+        "tollAmount": { "type": "number" },
+        "pendingDebtAmount": { "type": "number" },
+        "debitFeePercent": { "type": "number" },
+        "fare": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["pix", "dinheiro", "debito", "credito"] },
+        "installments": { "type": "integer" },
+        "platformFeePercent": { "type": "number" },
+        "platformFeeAmount": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "transferLocked": { "type": "boolean" },
+        "transferId": { "type": "string", "maxLength": 128 },
+        "transferStatus": { "type": "string", "enum": ["pendente", "aguardando_confirmacao", "concluido", "completed", "em_disputa", "vencido"] },
+        "dateStr": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "clientName", "originAddress", "destAddress", "distanceKm", "fare", "paymentMethod", "installments", "platformFeePercent", "platformFeeAmount", "netAmount", "dateStr", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Despesa operacional ou registro de manutenção veicular do motorista.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["combustivel", "manutencao", "lavagem", "seguro", "outros"] },
+        "description": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "dateStr": { "type": "string", "maxLength": 20 },
+        "nextMaintenanceKm": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "category", "description", "amount", "dateStr", "createdAt"]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "Fechamento semanal e repasse de taxa da central via Pix.",
+      "type": "object",
+      "properties": {
+        "driverUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "weekLabel": { "type": "string", "maxLength": 60 },
+        "totalGross": { "type": "number" },
+        "feePercent": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "pixKey": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["pendente", "pago"] },
+        "paidAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driverUid", "driverName", "weekLabel", "totalGross", "feePercent", "feeAmount", "pixKey", "status", "createdAt", "updatedAt"]
+    },
+    "DriverTransfer": {
+      "title": "DriverTransfer",
+      "description": "Repasse de pendência em até 24h entre motorista recebedor e motorista credor com confirmação dupla, comprovante e disputa.",
+      "type": "object",
+      "properties": {
+        "originalRideId": { "type": "string", "maxLength": 128 },
+        "originalRideDate": { "type": "string", "maxLength": 60 },
+        "originalRideOrigin": { "type": "string", "maxLength": 250 },
+        "originalRideDest": { "type": "string", "maxLength": 250 },
+        "settlementRideId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "collectorDriverUid": { "type": "string", "maxLength": 128 },
+        "collectorDriverName": { "type": "string", "maxLength": 120 },
+        "collectorDriverPhone": { "type": "string", "maxLength": 30 },
+        "collectorVehicle": { "type": "string", "maxLength": 140 },
+        "collectorPlate": { "type": "string", "maxLength": 20 },
+        "collectorPixKey": { "type": "string", "maxLength": 140 },
+        "creditorDriverUid": { "type": "string", "maxLength": 128 },
+        "creditorDriverName": { "type": "string", "maxLength": 120 },
+        "creditorDriverPhone": { "type": "string", "maxLength": 30 },
+        "creditorPixKey": { "type": "string", "maxLength": 140 },
+        "method": { "type": "string", "enum": ["pix", "dinheiro"] },
+        "proofPhotoUrl": { "type": "string", "maxLength": 180000 },
+        "cashCode4": { "type": "string", "maxLength": 8 },
+        "enteredCashCode": { "type": "string", "maxLength": 8 },
+        "status": { "type": "string", "enum": ["pendente", "aguardando_confirmacao", "concluido", "em_disputa", "vencido"] },
+        "dueAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "collectorMarkedAt": { "type": "string", "maxLength": 60 },
+        "creditorConfirmedAt": { "type": "string", "maxLength": 60 },
+        "disputeReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["originalRideId", "originalRideDate", "originalRideOrigin", "originalRideDest", "settlementRideId", "amount", "collectorDriverUid", "collectorDriverName", "collectorDriverPhone", "collectorVehicle", "collectorPlate", "collectorPixKey", "creditorDriverUid", "creditorDriverName", "creditorPixKey", "cashCode4", "status", "dueAtMs", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "CentralTicket": {
+      "title": "CentralTicket",
+      "description": "Atendimento humano interno entre usuário e central dentro do app sem expor telefone externo.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "userRole": { "type": "string", "enum": ["driver", "passenger"] },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userPhone": { "type": "string", "maxLength": 30 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["aberto", "respondido", "encerrado"] },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "userRole", "userName", "subject", "status", "messages", "createdAt", "updatedAt"]
+    },
+    "Backup": {
+      "title": "Backup",
+      "description": "Registro de backup local/nuvem com trava opcional de auditoria de repasse.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 140 },
+        "exportedAt": { "type": "string", "maxLength": 60 },
+        "source": { "type": "string", "enum": ["export", "import", "sync"] },
+        "receiptsCount": { "type": "integer" },
+        "clientsCount": { "type": "integer" },
+        "expensesCount": { "type": "integer" },
+        "presetsCount": { "type": "integer" },
+        "transferLocked": { "type": "boolean" },
+        "transferId": { "type": "string", "maxLength": 128 },
+        "transferStatus": { "type": "string", "enum": ["pendente", "aguardando_confirmacao", "concluido", "completed", "em_disputa", "vencido"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "label", "exportedAt", "source", "receiptsCount", "clientsCount", "expensesCount", "presetsCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Lista de administradores da central."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CentralSettings" },
+      "description": "Configurações da central, taxas, Pix e base da IA."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Dados operacionais dos motoristas na frota ao vivo."
+    },
+    "/drivers/{driverId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/DriverPrivate" },
+      "description": "Documentos de vistoria IA, validades CNH/CRLV e bloqueios individuais."
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/Ride" },
+      "description": "Corridas em tempo real, avulsas e agendadas."
+    },
+    "/rides/{rideId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RideMessage" },
+      "description": "Mensagens do chat instantâneo da corrida."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Clientes particulares cadastrados por cada motorista."
+    },
+    "/clientProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ClientProfile" },
+      "description": "Cache compartilhado de perfil e pendência de passageiro por telefone."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Recibos financeiros editáveis de corridas concluídas."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Despesas e manutenções veiculares de cada motorista."
+    },
+    "/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/Settlement" },
+      "description": "Fechamentos semanais de repasse via Pix entre motoristas e central."
+    },
+    "/driverTransfers/{transferId}": {
+      "schema": { "$ref": "#/entities/DriverTransfer" },
+      "description": "Repasses em 24h entre motoristas com confirmação dupla, comprovante e disputa."
+    },
+    "/centralTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/CentralTicket" },
+      "description": "Tickets de atendimento humano interno com a central."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/Backup" },
+      "description": "Metadados de backups salvos pelo motorista para auditoria e gestão."
+    }
+  }
+}

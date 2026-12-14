@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html.dark body {
+    color: #fafafa;
+    background-color: #000000;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  html.dark input,
+  html.dark select,
+  html.dark textarea {
+    color: #ffffff;
+    caret-color: #ffffff;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #d4d4d8;
+    opacity: 1;
+  }
+
+  html.dark option {
+    background-color: #121214;
+    color: #ffffff;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-brand-crisp {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.px-safe {
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+
+/* Ajustes visuais do MapLibre GL JS para satélite, 2D/3D, rotação e Modo Economia */
+.maplibregl-map {
+  font-family: var(--font-sans);
+  isolation: isolate;
+  position: relative;
+  width: 100% !important;
+  max-width: 100% !important;
+  background-color: #09090b;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  max-width: min(75vw, 240px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.84) !important;
+  color: #27272a !important;
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background: rgba(9, 9, 11, 0.88) !important;
+  color: #e4e4e7 !important;
+}
+
+.driver-economy-dim {
+  filter: brightness(0.72) contrast(1.08);
+}

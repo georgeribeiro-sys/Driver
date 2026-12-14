@@ -1,0 +1,764 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.central == true ||
+        request.auth.token.admin == true ||
+        (
+          request.auth.token.email_verified == true && (
+            request.auth.token.email == 'georgeecintia@gmail.com' ||
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          )
+        )
+      );
+    }
+
+    function isApprovedDriver() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/drivers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.status == 'aprovado';
+    }
+
+    function getRide(rideId) {
+      return get(/databases/$(database)/documents/rides/$(rideId));
+    }
+
+    function hasNoActiveTransfer(data) {
+      return (!('transferLocked' in data) || data.transferLocked != true) &&
+        (!('transferStatus' in data) || data.transferStatus == null || data.transferStatus in ['concluido', 'completed']) &&
+        (
+          !('transferId' in data) ||
+          data.transferId == null ||
+          !isValidId(data.transferId) ||
+          !exists(/databases/$(database)/documents/driverTransfers/$(data.transferId)) ||
+          get(/databases/$(database)/documents/driverTransfers/$(data.transferId)).data.status in ['concluido', 'completed']
+        );
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['centralName', 'feePercent', 'pixKey', 'pixCity', 'pixMerchantName', 'aiInstructions', 'aiFaq', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['centralName', 'feePercent', 'pixKey', 'pixCity', 'pixMerchantName', 'aiInstructions', 'aiFaq', 'updatedBy', 'updatedAt']) &&
+        data.centralName is string && data.centralName.size() > 0 && data.centralName.size() <= 120 &&
+        data.feePercent is number && data.feePercent >= 0 && data.feePercent <= 50 &&
+        data.pixKey is string && data.pixKey.size() <= 140 &&
+        data.pixCity is string && data.pixCity.size() > 0 && data.pixCity.size() <= 60 &&
+        data.pixMerchantName is string && data.pixMerchantName.size() > 0 && data.pixMerchantName.size() <= 60 &&
+        data.aiInstructions is string && data.aiInstructions.size() <= 16000 &&
+        data.aiFaq is list && data.aiFaq.size() <= 120 &&
+        (data.aiFaq.size() == 0 || data.aiFaq[0] is map) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll(['uid', 'name', 'vehicleModel', 'vehiclePlate', 'vehicleColor', 'status', 'online', 'lat', 'lng', 'rating', 'totalRides', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'vehicleModel', 'vehiclePlate', 'vehicleColor', 'photoUrl', 'pixKey', 'phone', 'status', 'online', 'lat', 'lng', 'rating', 'totalRides', 'navIconModel', 'navIconColor', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.vehicleModel is string && data.vehicleModel.size() <= 120 &&
+        data.vehiclePlate is string && data.vehiclePlate.size() <= 20 &&
+        data.vehicleColor is string && data.vehicleColor.size() <= 40 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 120000)) &&
+        (!('pixKey' in data) || (data.pixKey is string && data.pixKey.size() <= 140)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        data.status in ['pendente', 'aprovado', 'bloqueado'] &&
+        data.online is bool &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.totalRides is int && data.totalRides >= 0 &&
+        (!('navIconModel' in data) || data.navIconModel in ['seta', 'hatch', 'seda', 'eletrico']) &&
+        (!('navIconColor' in data) || (data.navIconColor is string && data.navIconColor.size() >= 4 && data.navIconColor.size() <= 16 && data.navIconColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDriverPrivate(data) {
+      return data.keys().hasAll(['driverId', 'phone', 'cnhNumber', 'cnhEar', 'crlvNumber', 'inspectionStatus', 'blockedClients', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['driverId', 'phone', 'cnhNumber', 'cnhEar', 'cnhExpiryDate', 'crlvNumber', 'crlvExpiryDate', 'criminalRecordStatus', 'cnhDocUrl', 'crlvDocUrl', 'antecedentesDocUrl', 'selfieUrl', 'vehicleInspectionReport', 'inspectionStatus', 'notes', 'blockedClients', 'createdAt', 'updatedAt']) &&
+        isValidId(data.driverId) &&
+        data.phone is string && data.phone.size() <= 30 &&
+        data.cnhNumber is string && data.cnhNumber.size() <= 40 &&
+        data.cnhEar is bool &&
+        (!('cnhExpiryDate' in data) || (data.cnhExpiryDate is string && data.cnhExpiryDate.size() <= 20)) &&
+        data.crlvNumber is string && data.crlvNumber.size() <= 40 &&
+        (!('crlvExpiryDate' in data) || (data.crlvExpiryDate is string && data.crlvExpiryDate.size() <= 20)) &&
+        (!('criminalRecordStatus' in data) || (data.criminalRecordStatus is string && data.criminalRecordStatus.size() <= 60)) &&
+        (!('cnhDocUrl' in data) || (data.cnhDocUrl is string && data.cnhDocUrl.size() <= 120000)) &&
+        (!('crlvDocUrl' in data) || (data.crlvDocUrl is string && data.crlvDocUrl.size() <= 120000)) &&
+        (!('antecedentesDocUrl' in data) || (data.antecedentesDocUrl is string && data.antecedentesDocUrl.size() <= 600)) &&
+        (!('selfieUrl' in data) || (data.selfieUrl is string && data.selfieUrl.size() <= 120000)) &&
+        (!('vehicleInspectionReport' in data) || data.vehicleInspectionReport == null || data.vehicleInspectionReport is map) &&
+        data.inspectionStatus in ['pendente', 'aprovado', 'bloqueado'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.blockedClients is list && data.blockedClients.size() <= 200 &&
+        (data.blockedClients.size() == 0 || data.blockedClients[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRide(data) {
+      return data.keys().hasAll(['id', 'passengerUid', 'passengerName', 'passengerPhone', 'originAddress', 'originLat', 'originLng', 'destAddress', 'destLat', 'destLng', 'distanceKm', 'durationMin', 'estimatedFare', 'paymentMethod', 'installments', 'status', 'rideType', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'passengerUid', 'passengerName', 'passengerPhone', 'passengerPhotoUrl', 'passengerRatingAvg', 'passengerRegisteredAt', 'driverUid', 'driverName', 'driverVehicle', 'driverPlate', 'driverPhone', 'driverPixKey', 'driverLat', 'driverLng', 'originAddress', 'originLat', 'originLng', 'destAddress', 'destLat', 'destLng', 'stops', 'pendingStopRequest', 'activeCall', 'distanceKm', 'durationMin', 'movingMin', 'stoppedOpenRideMin', 'tollAmount', 'debitFeePercent', 'creditFeePercent', 'estimatedFare', 'finalFare', 'pendingDebtAmount', 'pendingDebtRideId', 'creditorDriverUid', 'creditorDriverName', 'creditorPixKey', 'pendingSettled', 'paymentStatus', 'boardingCode', 'boardingVerifiedBy', 'paymentMethod', 'installments', 'status', 'rideType', 'scheduledAt', 'recurrence', 'recordingActive', 'transferLocked', 'transferStatus', 'driverRating', 'driverComment', 'passengerRating', 'passengerComment', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.passengerUid) &&
+        data.passengerName is string && data.passengerName.size() > 0 && data.passengerName.size() <= 120 &&
+        data.passengerPhone is string && data.passengerPhone.size() <= 30 &&
+        (!('passengerPhotoUrl' in data) || data.passengerPhotoUrl == null || (data.passengerPhotoUrl is string && data.passengerPhotoUrl.size() <= 120000)) &&
+        (!('passengerRatingAvg' in data) || data.passengerRatingAvg == null || (data.passengerRatingAvg is number && data.passengerRatingAvg >= 0 && data.passengerRatingAvg <= 5)) &&
+        (!('passengerRegisteredAt' in data) || data.passengerRegisteredAt == null || (data.passengerRegisteredAt is string && data.passengerRegisteredAt.size() <= 40)) &&
+        (!('driverUid' in data) || data.driverUid == null || isValidId(data.driverUid)) &&
+        (!('driverName' in data) || data.driverName == null || (data.driverName is string && data.driverName.size() <= 120)) &&
+        (!('driverVehicle' in data) || data.driverVehicle == null || (data.driverVehicle is string && data.driverVehicle.size() <= 140)) &&
+        (!('driverPlate' in data) || data.driverPlate == null || (data.driverPlate is string && data.driverPlate.size() <= 20)) &&
+        (!('driverPhone' in data) || data.driverPhone == null || (data.driverPhone is string && data.driverPhone.size() <= 30)) &&
+        (!('driverPixKey' in data) || data.driverPixKey == null || (data.driverPixKey is string && data.driverPixKey.size() <= 140)) &&
+        (!('driverLat' in data) || data.driverLat == null || (data.driverLat is number && data.driverLat >= -90 && data.driverLat <= 90)) &&
+        (!('driverLng' in data) || data.driverLng == null || (data.driverLng is number && data.driverLng >= -180 && data.driverLng <= 180)) &&
+        data.originAddress is string && data.originAddress.size() > 0 && data.originAddress.size() <= 250 &&
+        data.originLat is number && data.originLat >= -90 && data.originLat <= 90 &&
+        data.originLng is number && data.originLng >= -180 && data.originLng <= 180 &&
+        data.destAddress is string && data.destAddress.size() > 0 && data.destAddress.size() <= 250 &&
+        data.destLat is number && data.destLat >= -90 && data.destLat <= 90 &&
+        data.destLng is number && data.destLng >= -180 && data.destLng <= 180 &&
+        (!('stops' in data) || (data.stops is list && data.stops.size() <= 12)) &&
+        (!('pendingStopRequest' in data) || data.pendingStopRequest == null || data.pendingStopRequest is map) &&
+        (!('activeCall' in data) || data.activeCall == null || (
+          data.activeCall is map &&
+          data.activeCall.keys().hasAll(['callId', 'target', 'callerRole', 'callerUid', 'calleeLabel', 'status', 'startedAtMs']) &&
+          data.activeCall.keys().hasOnly(['callId', 'target', 'callerRole', 'callerUid', 'calleeLabel', 'status', 'startedAtMs', 'connectedAtMs', 'endedAtMs']) &&
+          isValidId(data.activeCall.callId) &&
+          data.activeCall.target in ['counterpart', 'central'] &&
+          data.activeCall.callerRole in ['driver', 'passenger'] &&
+          isValidId(data.activeCall.callerUid) &&
+          data.activeCall.calleeLabel is string && data.activeCall.calleeLabel.size() > 0 && data.activeCall.calleeLabel.size() <= 80 &&
+          data.activeCall.status in ['chamando', 'conectada', 'encerrada'] &&
+          data.activeCall.startedAtMs is number &&
+          (!('connectedAtMs' in data.activeCall) || data.activeCall.connectedAtMs == null || data.activeCall.connectedAtMs is number) &&
+          (!('endedAtMs' in data.activeCall) || data.activeCall.endedAtMs == null || data.activeCall.endedAtMs is number)
+        )) &&
+        data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5000 &&
+        data.durationMin is number && data.durationMin >= 0 && data.durationMin <= 5000 &&
+        (!('movingMin' in data) || (data.movingMin is number && data.movingMin >= 0)) &&
+        (!('stoppedOpenRideMin' in data) || (data.stoppedOpenRideMin is number && data.stoppedOpenRideMin >= 0)) &&
+        (!('tollAmount' in data) || (data.tollAmount is number && data.tollAmount >= 0 && data.tollAmount <= 10000)) &&
+        (!('debitFeePercent' in data) || (data.debitFeePercent is number && data.debitFeePercent >= 0 && data.debitFeePercent <= 50)) &&
+        (!('creditFeePercent' in data) || (data.creditFeePercent is number && data.creditFeePercent >= 0 && data.creditFeePercent <= 50)) &&
+        data.estimatedFare is number && data.estimatedFare >= 0 && data.estimatedFare <= 100000 &&
+        (!('finalFare' in data) || data.finalFare == null || (data.finalFare is number && data.finalFare >= 0 && data.finalFare <= 100000)) &&
+        (!('pendingDebtAmount' in data) || (data.pendingDebtAmount is number && data.pendingDebtAmount >= 0)) &&
+        (!('pendingDebtRideId' in data) || data.pendingDebtRideId == null || (data.pendingDebtRideId is string && data.pendingDebtRideId.size() <= 128)) &&
+        (!('creditorDriverUid' in data) || data.creditorDriverUid == null || (data.creditorDriverUid is string && data.creditorDriverUid.size() <= 128)) &&
+        (!('creditorDriverName' in data) || data.creditorDriverName == null || (data.creditorDriverName is string && data.creditorDriverName.size() <= 120)) &&
+        (!('creditorPixKey' in data) || data.creditorPixKey == null || (data.creditorPixKey is string && data.creditorPixKey.size() <= 140)) &&
+        (!('pendingSettled' in data) || data.pendingSettled is bool) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['pago', 'pendente']) &&
+        (!('boardingCode' in data) || (data.boardingCode is string && data.boardingCode.size() <= 8)) &&
+        (!('boardingVerifiedBy' in data) || data.boardingVerifiedBy == null || data.boardingVerifiedBy in ['code', 'phone_last4', 'bypass']) &&
+        data.paymentMethod in ['pix', 'dinheiro', 'debito', 'credito'] &&
+        data.installments is int && data.installments >= 1 && data.installments <= 12 &&
+        data.status in ['aguardando', 'aceita', 'a_caminho', 'em_andamento', 'aguardando_pagamento', 'concluida', 'cancelada'] &&
+        data.rideType in ['padrao', 'avulsa', 'agendada', 'recorrente'] &&
+        (!('scheduledAt' in data) || data.scheduledAt == null || (data.scheduledAt is string && data.scheduledAt.size() <= 60)) &&
+        (!('recurrence' in data) || data.recurrence == null || (data.recurrence is string && data.recurrence.size() <= 60)) &&
+        (!('recordingActive' in data) || data.recordingActive is bool) &&
+        (!('transferLocked' in data) || data.transferLocked is bool) &&
+        (!('transferStatus' in data) || data.transferStatus == null || data.transferStatus in ['pendente', 'aguardando_confirmacao', 'concluido', 'completed', 'em_disputa', 'vencido']) &&
+        (!('driverRating' in data) || data.driverRating == null || (data.driverRating is int && data.driverRating >= 1 && data.driverRating <= 5)) &&
+        (!('driverComment' in data) || data.driverComment == null || (data.driverComment is string && data.driverComment.size() <= 300)) &&
+        (!('passengerRating' in data) || data.passengerRating == null || (data.passengerRating is int && data.passengerRating >= 1 && data.passengerRating <= 5)) &&
+        (!('passengerComment' in data) || data.passengerComment == null || (data.passengerComment is string && data.passengerComment.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRideMessage(data) {
+      return data.keys().hasAll(['rideId', 'senderUid', 'senderRole', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['rideId', 'senderUid', 'senderRole', 'senderName', 'text', 'createdAt']) &&
+        isValidId(data.rideId) &&
+        isValidId(data.senderUid) &&
+        data.senderRole in ['driver', 'passenger'] &&
+        data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 120 &&
+        data.text is string && data.text.size() > 0 && data.text.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'phone', 'totalRides', 'totalSpent', 'loyaltyPoints', 'blockedByDriver', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'name', 'phone', 'photoUrl', 'rating', 'registeredAtStr', 'notes', 'favoriteOrigin', 'favoriteDest', 'totalRides', 'totalSpent', 'loyaltyPoints', 'pendingDebtCount', 'pendingDebtAmount', 'pendingRideId', 'creditorDriverUid', 'creditorDriverName', 'creditorPixKey', 'blockedByDebt', 'blockedByDriver', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 120000)) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        (!('registeredAtStr' in data) || (data.registeredAtStr is string && data.registeredAtStr.size() <= 40)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('favoriteOrigin' in data) || (data.favoriteOrigin is string && data.favoriteOrigin.size() <= 200)) &&
+        (!('favoriteDest' in data) || (data.favoriteDest is string && data.favoriteDest.size() <= 200)) &&
+        data.totalRides is int && data.totalRides >= 0 &&
+        data.totalSpent is number && data.totalSpent >= 0 &&
+        data.loyaltyPoints is int && data.loyaltyPoints >= 0 &&
+        (!('pendingDebtCount' in data) || (data.pendingDebtCount is int && data.pendingDebtCount >= 0)) &&
+        (!('pendingDebtAmount' in data) || (data.pendingDebtAmount is number && data.pendingDebtAmount >= 0)) &&
+        (!('pendingRideId' in data) || data.pendingRideId == null || (data.pendingRideId is string && data.pendingRideId.size() <= 128)) &&
+        (!('creditorDriverUid' in data) || data.creditorDriverUid == null || (data.creditorDriverUid is string && data.creditorDriverUid.size() <= 128)) &&
+        (!('creditorDriverName' in data) || data.creditorDriverName == null || (data.creditorDriverName is string && data.creditorDriverName.size() <= 120)) &&
+        (!('creditorPixKey' in data) || data.creditorPixKey == null || (data.creditorPixKey is string && data.creditorPixKey.size() <= 140)) &&
+        (!('blockedByDebt' in data) || data.blockedByDebt is bool) &&
+        data.blockedByDriver is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientProfile(data) {
+      return data.keys().hasAll(['id', 'name', 'phone', 'rating', 'totalRides', 'registeredAtStr', 'pendingDebtCount', 'pendingDebtAmount', 'blockedByDebt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'phone', 'photoUrl', 'rating', 'totalRides', 'registeredAtStr', 'pendingDebtCount', 'pendingDebtAmount', 'pendingRideId', 'creditorDriverUid', 'creditorDriverName', 'creditorPixKey', 'blockedByDebt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 120000)) &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.totalRides is int && data.totalRides >= 0 &&
+        data.registeredAtStr is string && data.registeredAtStr.size() <= 40 &&
+        data.pendingDebtCount is int && data.pendingDebtCount >= 0 &&
+        data.pendingDebtAmount is number && data.pendingDebtAmount >= 0 &&
+        (!('pendingRideId' in data) || data.pendingRideId == null || (data.pendingRideId is string && data.pendingRideId.size() <= 128)) &&
+        (!('creditorDriverUid' in data) || data.creditorDriverUid == null || (data.creditorDriverUid is string && data.creditorDriverUid.size() <= 128)) &&
+        (!('creditorDriverName' in data) || data.creditorDriverName == null || (data.creditorDriverName is string && data.creditorDriverName.size() <= 120)) &&
+        (!('creditorPixKey' in data) || data.creditorPixKey == null || (data.creditorPixKey is string && data.creditorPixKey.size() <= 140)) &&
+        data.blockedByDebt is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll(['ownerUid', 'clientName', 'originAddress', 'destAddress', 'distanceKm', 'fare', 'paymentMethod', 'installments', 'platformFeePercent', 'platformFeeAmount', 'netAmount', 'dateStr', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'rideId', 'rideCode', 'passengerToken', 'statusLabel', 'dateTimeStr', 'clientName', 'clientPhone', 'originAddress', 'destAddress', 'stopsCount', 'distanceKm', 'durationMin', 'stoppedOpenRideMin', 'tollAmount', 'pendingDebtAmount', 'debitFeePercent', 'fare', 'paymentMethod', 'installments', 'platformFeePercent', 'platformFeeAmount', 'netAmount', 'transferLocked', 'transferId', 'transferStatus', 'dateStr', 'createdAt']) &&
+        isValidId(data.ownerUid) &&
+        (!('rideId' in data) || data.rideId == null || isValidId(data.rideId)) &&
+        (!('rideCode' in data) || (data.rideCode is string && data.rideCode.size() <= 24)) &&
+        (!('passengerToken' in data) || (data.passengerToken is string && data.passengerToken.size() <= 24)) &&
+        (!('statusLabel' in data) || (data.statusLabel is string && data.statusLabel.size() <= 40)) &&
+        (!('dateTimeStr' in data) || (data.dateTimeStr is string && data.dateTimeStr.size() <= 60)) &&
+        data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 120 &&
+        (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 30)) &&
+        data.originAddress is string && data.originAddress.size() > 0 && data.originAddress.size() <= 250 &&
+        data.destAddress is string && data.destAddress.size() > 0 && data.destAddress.size() <= 250 &&
+        (!('stopsCount' in data) || (data.stopsCount is int && data.stopsCount >= 0)) &&
+        data.distanceKm is number && data.distanceKm >= 0 &&
+        (!('durationMin' in data) || (data.durationMin is number && data.durationMin >= 0)) &&
+        (!('stoppedOpenRideMin' in data) || (data.stoppedOpenRideMin is number && data.stoppedOpenRideMin >= 0)) &&
+        (!('tollAmount' in data) || (data.tollAmount is number && data.tollAmount >= 0)) &&
+        (!('pendingDebtAmount' in data) || (data.pendingDebtAmount is number && data.pendingDebtAmount >= 0)) &&
+        (!('debitFeePercent' in data) || (data.debitFeePercent is number && data.debitFeePercent >= 0)) &&
+        data.fare is number && data.fare >= 0 &&
+        data.paymentMethod in ['pix', 'dinheiro', 'debito', 'credito'] &&
+        data.installments is int && data.installments >= 1 && data.installments <= 12 &&
+        data.platformFeePercent is number && data.platformFeePercent >= 0 && data.platformFeePercent <= 50 &&
+        data.platformFeeAmount is number && data.platformFeeAmount >= 0 &&
+        data.netAmount is number &&
+        (!('transferLocked' in data) || data.transferLocked is bool) &&
+        (!('transferId' in data) || data.transferId == null || (data.transferId is string && data.transferId.size() <= 128)) &&
+        (!('transferStatus' in data) || data.transferStatus == null || data.transferStatus in ['pendente', 'aguardando_confirmacao', 'concluido', 'completed', 'em_disputa', 'vencido']) &&
+        data.dateStr is string && data.dateStr.size() > 0 && data.dateStr.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['ownerUid', 'category', 'description', 'amount', 'dateStr', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'category', 'description', 'amount', 'odometerKm', 'dateStr', 'nextMaintenanceKm', 'createdAt']) &&
+        isValidId(data.ownerUid) &&
+        data.category in ['combustivel', 'manutencao', 'lavagem', 'seguro', 'outros'] &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 200 &&
+        data.amount is number && data.amount >= 0 &&
+        (!('odometerKm' in data) || (data.odometerKm is number && data.odometerKm >= 0)) &&
+        data.dateStr is string && data.dateStr.size() > 0 && data.dateStr.size() <= 20 &&
+        (!('nextMaintenanceKm' in data) || (data.nextMaintenanceKm is number && data.nextMaintenanceKm >= 0)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettlement(data) {
+      return data.keys().hasAll(['driverUid', 'driverName', 'weekLabel', 'totalGross', 'feePercent', 'feeAmount', 'pixKey', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['driverUid', 'driverName', 'weekLabel', 'totalGross', 'feePercent', 'feeAmount', 'pixKey', 'status', 'paidAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.driverUid) &&
+        data.driverName is string && data.driverName.size() > 0 && data.driverName.size() <= 120 &&
+        data.weekLabel is string && data.weekLabel.size() > 0 && data.weekLabel.size() <= 60 &&
+        data.totalGross is number && data.totalGross >= 0 &&
+        data.feePercent is number && data.feePercent >= 0 && data.feePercent <= 50 &&
+        data.feeAmount is number && data.feeAmount >= 0 &&
+        data.pixKey is string && data.pixKey.size() <= 140 &&
+        data.status in ['pendente', 'pago'] &&
+        (!('paidAt' in data) || data.paidAt == null || (data.paidAt is string && data.paidAt.size() <= 60)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDriverTransfer(data) {
+      return data.keys().hasAll(['originalRideId', 'originalRideDate', 'originalRideOrigin', 'originalRideDest', 'settlementRideId', 'amount', 'collectorDriverUid', 'collectorDriverName', 'collectorDriverPhone', 'collectorVehicle', 'collectorPlate', 'collectorPixKey', 'creditorDriverUid', 'creditorDriverName', 'creditorPixKey', 'cashCode4', 'status', 'dueAtMs', 'createdAtMs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['originalRideId', 'originalRideDate', 'originalRideOrigin', 'originalRideDest', 'settlementRideId', 'amount', 'collectorDriverUid', 'collectorDriverName', 'collectorDriverPhone', 'collectorVehicle', 'collectorPlate', 'collectorPixKey', 'creditorDriverUid', 'creditorDriverName', 'creditorDriverPhone', 'creditorPixKey', 'method', 'proofPhotoUrl', 'cashCode4', 'enteredCashCode', 'status', 'dueAtMs', 'createdAtMs', 'collectorMarkedAt', 'creditorConfirmedAt', 'disputeReason', 'createdAt', 'updatedAt']) &&
+        isValidId(data.originalRideId) &&
+        isValidId(data.settlementRideId) &&
+        isValidId(data.collectorDriverUid) &&
+        isValidId(data.creditorDriverUid) &&
+        data.amount is number && data.amount >= 0 &&
+        data.cashCode4 is string && data.cashCode4.size() >= 4 && data.cashCode4.size() <= 8 &&
+        data.status in ['pendente', 'aguardando_confirmacao', 'concluido', 'em_disputa', 'vencido'] &&
+        (!('method' in data) || data.method in ['pix', 'dinheiro']) &&
+        (!('proofPhotoUrl' in data) || data.proofPhotoUrl == null || (data.proofPhotoUrl is string && data.proofPhotoUrl.size() <= 180000)) &&
+        (!('enteredCashCode' in data) || data.enteredCashCode == null || (data.enteredCashCode is string && data.enteredCashCode.size() <= 8)) &&
+        (!('disputeReason' in data) || data.disputeReason == null || (data.disputeReason is string && data.disputeReason.size() <= 400)) &&
+        data.dueAtMs is number &&
+        data.createdAtMs is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCentralTicket(data) {
+      return data.keys().hasAll(['ownerUid', 'userRole', 'userName', 'subject', 'status', 'messages', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'userRole', 'userName', 'userPhone', 'subject', 'status', 'messages', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.userRole in ['driver', 'passenger'] &&
+        data.userName is string && data.userName.size() > 0 && data.userName.size() <= 120 &&
+        (!('userPhone' in data) || (data.userPhone is string && data.userPhone.size() <= 30)) &&
+        data.subject is string && data.subject.size() > 0 && data.subject.size() <= 140 &&
+        data.status in ['aberto', 'respondido', 'encerrado'] &&
+        data.messages is list && data.messages.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'label', 'exportedAt', 'source', 'receiptsCount', 'clientsCount', 'expensesCount', 'presetsCount', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'label', 'exportedAt', 'source', 'receiptsCount', 'clientsCount', 'expensesCount', 'presetsCount', 'transferLocked', 'transferId', 'transferStatus', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        data.label is string && data.label.size() > 0 && data.label.size() <= 140 &&
+        data.exportedAt is string && data.exportedAt.size() > 0 && data.exportedAt.size() <= 60 &&
+        data.source in ['export', 'import', 'sync'] &&
+        data.receiptsCount is int && data.receiptsCount >= 0 &&
+        data.clientsCount is int && data.clientsCount >= 0 &&
+        data.expensesCount is int && data.expensesCount >= 0 &&
+        data.presetsCount is int && data.presetsCount >= 0 &&
+        (!('transferLocked' in data) || data.transferLocked is bool) &&
+        (!('transferId' in data) || data.transferId == null || (data.transferId is string && data.transferId.size() <= 128)) &&
+        (!('transferStatus' in data) || data.transferStatus == null || data.transferStatus in ['pendente', 'aguardando_confirmacao', 'concluido', 'completed', 'em_disputa', 'vencido']) &&
+        data.createdAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(settingId) && isValidSetting(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingId) && isValidSetting(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /drivers/{driverId} {
+      allow get: if isSignedIn() && isValidId(driverId) && (isAdmin() || request.auth.uid == driverId || existing().status == 'aprovado');
+      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid || resource.data.status == 'aprovado');
+      allow create: if isVerifiedUser() && isValidId(driverId) &&
+        request.auth.uid == driverId &&
+        isValidDriver(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'pendente' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(driverId) &&
+        isValidDriver(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            request.auth.uid == driverId &&
+            existing().status == 'aprovado' &&
+            (incoming().status == existing().status || incoming().status == 'bloqueado') &&
+            incoming().totalRides >= existing().totalRides &&
+            incoming().totalRides <= existing().totalRides + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['online', 'lat', 'lng', 'navIconModel', 'navIconColor', 'totalRides', 'status', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser() &&
+            request.auth.uid == driverId &&
+            existing().status in ['pendente', 'bloqueado'] &&
+            incoming().status in ['pendente', 'bloqueado'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'vehicleModel', 'vehiclePlate', 'vehicleColor', 'photoUrl', 'pixKey', 'phone', 'status', 'online', 'lat', 'lng', 'navIconModel', 'navIconColor', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(driverId);
+
+      match /private/{docId} {
+        allow get: if isAdmin() || (isVerifiedUser() && isValidId(driverId) && isValidId(docId) && request.auth.uid == driverId);
+        allow list: if isAdmin() || (isVerifiedUser() && request.auth.uid == driverId);
+        allow create: if isVerifiedUser() && isValidId(driverId) && isValidId(docId) &&
+          request.auth.uid == driverId &&
+          isValidDriverPrivate(incoming()) &&
+          incoming().driverId == driverId &&
+          incoming().inspectionStatus == 'pendente' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(driverId) && isValidId(docId) &&
+          isValidDriverPrivate(incoming()) &&
+          incoming().driverId == existing().driverId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isVerifiedUser() &&
+              request.auth.uid == driverId &&
+              existing().inspectionStatus == 'aprovado' &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['blockedClients', 'updatedAt']) ||
+                (
+                  incoming().inspectionStatus == 'bloqueado' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['inspectionStatus', 'notes', 'updatedAt'])
+                )
+              )
+            ) ||
+            (
+              isVerifiedUser() &&
+              request.auth.uid == driverId &&
+              existing().inspectionStatus in ['pendente', 'bloqueado'] &&
+              incoming().inspectionStatus in ['pendente', 'bloqueado'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'cnhNumber', 'cnhEar', 'cnhExpiryDate', 'crlvNumber', 'crlvExpiryDate', 'criminalRecordStatus', 'cnhDocUrl', 'crlvDocUrl', 'antecedentesDocUrl', 'selfieUrl', 'vehicleInspectionReport', 'inspectionStatus', 'blockedClients', 'notes', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(driverId) && isValidId(docId);
+      }
+    }
+
+    match /rides/{rideId} {
+      allow get: if isSignedIn() && isValidId(rideId) && (
+        isAdmin() ||
+        existing().passengerUid == request.auth.uid ||
+        (isVerifiedUser() && existing().driverUid == request.auth.uid) ||
+        (existing().status == 'aguardando' && isApprovedDriver())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.passengerUid == request.auth.uid ||
+        (isVerifiedUser() && resource.data.driverUid == request.auth.uid) ||
+        (resource.data.status == 'aguardando' && isApprovedDriver())
+      );
+      allow create: if isSignedIn() && isValidId(rideId) &&
+        isValidRide(incoming()) &&
+        incoming().id == rideId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().passengerUid == request.auth.uid &&
+            incoming().status == 'aguardando' &&
+            (!('driverUid' in incoming()) || incoming().driverUid == null)
+          ) ||
+          (
+            isVerifiedUser() &&
+            incoming().driverUid == request.auth.uid &&
+            incoming().rideType in ['avulsa', 'agendada', 'recorrente'] &&
+            incoming().status in ['aguardando', 'em_andamento', 'aguardando_pagamento', 'concluida']
+          ) ||
+          isAdmin()
+        );
+      allow update: if isSignedIn() && isValidId(rideId) &&
+        isValidRide(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().passengerUid == existing().passengerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status == 'aguardando' &&
+            (!('driverUid' in existing()) || existing().driverUid == null) &&
+            isApprovedDriver() &&
+            incoming().driverUid == request.auth.uid &&
+            incoming().status in ['aceita', 'a_caminho'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'driverUid', 'driverName', 'driverVehicle', 'driverPlate', 'driverPhone', 'driverPixKey', 'driverLat', 'driverLng', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser() &&
+            existing().driverUid == request.auth.uid &&
+            existing().status in ['aguardando', 'aceita', 'a_caminho', 'em_andamento', 'aguardando_pagamento'] &&
+            incoming().status in ['a_caminho', 'em_andamento', 'aguardando_pagamento', 'concluida', 'cancelada'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'driverLat', 'driverLng', 'stops', 'pendingStopRequest', 'destAddress', 'destLat', 'destLng', 'distanceKm', 'durationMin', 'movingMin', 'stoppedOpenRideMin', 'tollAmount', 'debitFeePercent', 'creditFeePercent', 'estimatedFare', 'finalFare', 'pendingSettled', 'paymentStatus', 'boardingVerifiedBy', 'transferLocked', 'transferStatus', 'paymentMethod', 'installments', 'recordingActive', 'updatedAt'])
+          ) ||
+          (
+            existing().passengerUid == request.auth.uid &&
+            existing().status in ['aguardando', 'aceita', 'a_caminho'] &&
+            incoming().status == 'cancelada' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().passengerUid == request.auth.uid &&
+            existing().status in ['aceita', 'a_caminho', 'em_andamento'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pendingStopRequest', 'updatedAt'])
+          ) ||
+          (
+            existing().status in ['aguardando', 'aceita', 'a_caminho', 'em_andamento', 'aguardando_pagamento'] &&
+            (
+              existing().passengerUid == request.auth.uid ||
+              (isVerifiedUser() && existing().driverUid == request.auth.uid)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeCall', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'concluida' &&
+            (
+              (isVerifiedUser() && existing().driverUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['passengerRating', 'passengerComment', 'updatedAt'])) ||
+              (
+                isVerifiedUser() &&
+                (existing().driverUid == request.auth.uid || existing().creditorDriverUid == request.auth.uid) &&
+                incoming().transferLocked == false &&
+                incoming().transferStatus == 'concluido' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'pendingSettled', 'transferLocked', 'transferStatus', 'updatedAt'])
+              ) ||
+              (existing().passengerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['driverRating', 'driverComment', 'updatedAt']))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(rideId) && hasNoActiveTransfer(existing());
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(rideId) && isValidId(messageId) && (
+          isAdmin() ||
+          (isVerifiedUser() && getRide(rideId).data.driverUid == request.auth.uid) ||
+          getRide(rideId).data.passengerUid == request.auth.uid
+        );
+        allow list: if isSignedIn() && (
+          isAdmin() ||
+          (isVerifiedUser() && getRide(rideId).data.driverUid == request.auth.uid) ||
+          getRide(rideId).data.passengerUid == request.auth.uid
+        );
+        allow create: if isSignedIn() && isValidId(rideId) && isValidId(messageId) &&
+          isValidRideMessage(incoming()) &&
+          incoming().rideId == rideId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (
+            isAdmin() ||
+            (isVerifiedUser() && getRide(rideId).data.driverUid == request.auth.uid) ||
+            (getRide(rideId).data.passengerUid == request.auth.uid && incoming().senderRole == 'passenger')
+          );
+        allow update: if isAdmin() && isValidId(rideId) && isValidId(messageId) &&
+          isValidRideMessage(incoming()) &&
+          incoming().rideId == existing().rideId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isAdmin() && isValidId(rideId) && isValidId(messageId);
+      }
+    }
+
+    match /clients/{clientId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(clientId) && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(clientId) &&
+        isValidClient(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(clientId) &&
+        isValidClient(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /clientProfiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(profileId) &&
+        isValidClientProfile(incoming()) &&
+        incoming().id == profileId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().pendingDebtCount == 0 &&
+            incoming().pendingDebtAmount == 0 &&
+            incoming().blockedByDebt == false
+          )
+        );
+      allow update: if isSignedIn() && isValidId(profileId) &&
+        isValidClientProfile(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isApprovedDriver() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pendingDebtCount', 'pendingDebtAmount', 'pendingRideId', 'creditorDriverUid', 'creditorDriverName', 'creditorPixKey', 'blockedByDebt', 'name', 'photoUrl', 'updatedAt'])
+          ) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(profileId);
+    }
+
+    match /receipts/{receiptId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(receiptId) && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(receiptId) &&
+        isValidReceipt(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(receiptId) &&
+        isValidReceipt(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(receiptId) && hasNoActiveTransfer(existing());
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(expenseId) && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(expenseId);
+    }
+
+    match /settlements/{settlementId} {
+      allow get: if isVerifiedUser() && isValidId(settlementId) && (isAdmin() || existing().driverUid == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.driverUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(settlementId) &&
+        isValidSettlement(incoming()) &&
+        (isAdmin() || incoming().driverUid == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settlementId) &&
+        isValidSettlement(incoming()) &&
+        incoming().driverUid == existing().driverUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'totalGross', 'feePercent', 'feeAmount', 'pixKey', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settlementId);
+    }
+
+    match /driverTransfers/{transferId} {
+      allow get: if isVerifiedUser() && isValidId(transferId) && (
+        isAdmin() ||
+        existing().collectorDriverUid == request.auth.uid ||
+        existing().creditorDriverUid == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isAdmin() ||
+        resource.data.collectorDriverUid == request.auth.uid ||
+        resource.data.creditorDriverUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser() && isValidId(transferId) &&
+        isValidDriverTransfer(incoming()) &&
+        (isAdmin() || incoming().collectorDriverUid == request.auth.uid) &&
+        incoming().status == 'pendente' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(transferId) &&
+        isValidDriverTransfer(incoming()) &&
+        incoming().collectorDriverUid == existing().collectorDriverUid &&
+        incoming().creditorDriverUid == existing().creditorDriverUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().collectorDriverUid == request.auth.uid &&
+            incoming().status in ['aguardando_confirmacao', 'vencido'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['method', 'proofPhotoUrl', 'enteredCashCode', 'status', 'collectorMarkedAt', 'updatedAt'])
+          ) ||
+          (
+            existing().creditorDriverUid == request.auth.uid &&
+            incoming().status in ['concluido', 'em_disputa'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'creditorConfirmedAt', 'disputeReason', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(transferId);
+    }
+
+    match /centralTickets/{ticketId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(ticketId) && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+        isValidCentralTicket(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(ticketId) &&
+        isValidCentralTicket(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status != 'encerrado' &&
+            incoming().status == 'aberto' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messages', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /backups/{backupId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(backupId) && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(backupId) &&
+        isValidBackup(incoming()) &&
+        incoming().id == backupId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(backupId) &&
+        isValidBackup(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(backupId) && hasNoActiveTransfer(existing());
+    }
+  }
+}
